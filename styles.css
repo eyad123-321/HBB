@@ -130,6 +130,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
   transition: transform var(--transition);
 }
 .site-nav a:not(.nav-cta):hover::after { transform: scaleX(1); }
+.site-nav a.is-active:not(.nav-cta) { color: var(--navy); }
+.site-nav a.is-active:not(.nav-cta)::after { transform: scaleX(1); }
 .nav-cta {
   margin-left: 10px; padding: 11px 22px !important; border: 1px solid var(--line-strong);
   border-radius: 3px; color: var(--navy) !important; font-weight: 500;
@@ -287,7 +289,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
 .scroll-cue-line { width: 1px; height: 36px; background: linear-gradient(to bottom, var(--champagne), transparent); }
 .scroll-cue:hover { color: var(--navy); }
 /* ---------- sections shared ---------- */
-.section { position: relative; z-index: 1; padding: clamp(72px, 9vw, 140px) 0; }
+.section { position: relative; z-index: 1; padding: clamp(72px, 9vw, 140px) 0; scroll-margin-top: 90px; }
 .section-dark {
   background: var(--navy); color: var(--ivory);
 }
@@ -630,3 +632,11 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
   [data-reveal], [data-reveal-stagger] > * { opacity: 1 !important; transform: none !important; }
   .glass-pulse-dot { animation: none; }
 }
+
+/* honeypot */
+.hp-field{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;}
+.footer-contact-note{font-size:14px;color:rgba(246,241,232,0.62);line-height:1.7;max-width:220px;}
+
+.form-connection-note{margin-top:14px;font-size:12px;line-height:1.75;color:#6A7685;min-height:1.2em;}
+.form-connection-note.is-warn{color:#8A6A3A;}
+.form-connection-note.is-ok{color:#5E7A62;}

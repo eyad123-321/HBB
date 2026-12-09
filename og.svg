@@ -1,0 +1,20 @@
+﻿<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 630'>
+  <defs>
+    <linearGradient id='bg' x1='0' y1='0' x2='1' y2='1'>
+      <stop offset='0%' stop-color='#0C1E33'/>
+      <stop offset='100%' stop-color='#183454'/>
+    </linearGradient>
+    <linearGradient id='gold' x1='0' y1='0' x2='1' y2='1'>
+      <stop offset='0%' stop-color='#F0E2C2'/>
+      <stop offset='100%' stop-color='#C8A86B'/>
+    </linearGradient>
+  </defs>
+  <rect width='1200' height='630' fill='url(#bg)'/>
+  <circle cx='980' cy='160' r='260' fill='rgba(200,168,107,.12)'/>
+  <circle cx='980' cy='160' r='180' fill='none' stroke='rgba(200,168,107,.25)'/>
+  <circle cx='980' cy='160' r='100' fill='none' stroke='rgba(246,241,232,.12)'/>
+  <text x='88' y='150' font-family='Georgia,serif' font-size='34' fill='#DEC690' letter-spacing='10'>HBB</text>
+  <text x='88' y='290' font-family='Georgia,serif' font-size='96' fill='#F6F1E8'>Heaven Beyond Borders</text>
+  <text x='88' y='360' font-family='Arial,sans-serif' font-size='34' fill='rgba(246,241,232,.72)'>A family built to grow beyond limits.</text>
+  <text x='88' y='470' font-family='Arial,sans-serif' font-size='24' fill='#DEC690' letter-spacing='4'>CREATIVITY  ·  COLLABORATION  ·  HOPE</text>
+</svg>

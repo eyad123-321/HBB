@@ -13,6 +13,7 @@
   /* ---------- header / nav ---------- */
   const onScroll = () => { if (header) header.classList.toggle('scrolled', window.scrollY > 10); };
   window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', () => { if (window.innerWidth > 760) openNav(false); syncActiveNav(); }, { passive: true });
   onScroll();
 
   function openNav(open) {
@@ -29,6 +30,37 @@
     if (!toggle || !nav) return;
     if (toggle.getAttribute('aria-expanded') === 'true' && !header.contains(e.target)) openNav(false);
   });
+
+  /* ---------- active nav ---------- */
+  const sectionLinks = qa('.site-nav a[href^="#"]');
+  const sectionTargets = sectionLinks
+    .map(a => { try { return q(a.getAttribute('href')); } catch { return null; } })
+    .filter(Boolean);
+  function syncActiveNav() {
+    let id = '';
+    const y = window.scrollY + 140;
+    sectionTargets.forEach(sec => { if (sec.offsetTop <= y) id = '#' + sec.id; });
+    sectionLinks.forEach(a => {
+      const active = a.getAttribute('href') === id;
+      a.classList.toggle('is-active', active);
+      if (active && !a.classList.contains('nav-cta')) a.setAttribute('aria-current','true'); else a.removeAttribute('aria-current');
+    });
+  }
+  window.addEventListener('scroll', syncActiveNav, { passive: true });
+  window.addEventListener('load', syncActiveNav);
+
+  /* ---------- hero tilt (subtle, reduced-motion aware) ---------- */
+  const heroCard = q('.hero-glass-card');
+  const heroVisual = q('.hero-visual');
+  if (heroCard && heroVisual && !reduceMotion.matches && window.matchMedia('(pointer:fine)').matches) {
+    heroVisual.addEventListener('pointermove', (e) => {
+      const r = heroVisual.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width - 0.5;
+      const y = (e.clientY - r.top) / r.height - 0.5;
+      heroCard.style.transform = 'perspective(1200px) rotateY(' + (x * 5).toFixed(2) + 'deg) rotateX(' + (-y * 5).toFixed(2) + 'deg) translateY(-2px)';
+    });
+    heroVisual.addEventListener('pointerleave', () => { heroCard.style.transform = ''; });
+  }
 
   /* ---------- reveal ---------- */
   const revealEls = qa('[data-reveal], [data-reveal-stagger]');
@@ -201,8 +233,26 @@
       experienceLevel: value('experienceLevel'),
       motivation: value('motivation'),
       portfolio: value('portfolio'),
-      consent: checked('consent')
+      consent: checked('consent'),
+      company: value('company') // honeypot
     };
+  }
+
+  function isAppsScript(base) {
+    return /script\.google\.com\/macros\/s\//i.test(base || '') || /\/exec(\?|$)/i.test(base || '');
+  }
+  async function postJson(base, path, payload) {
+    if (isAppsScript(base)) {
+      // Apps Script web app: single endpoint, action in body. Use text/plain to avoid CORS preflight issues.
+      const res = await fetch(base, { method: 'POST', body: JSON.stringify(payload) });
+      const data = await res.json().catch(() => ({}));
+      return { res, data };
+    }
+    const res = await fetch(base.replace(/\/$/, '') + path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    return { res, data };
   }
 
   async function submitApplication(e) {
@@ -213,22 +263,32 @@
       if (!validateStep(s)) { showStep(s); focusFirstError(s); showFeedback('Please fix the highlighted fields before sending.', 'error'); return; }
     }
 
-    const endpoint = (window.HBB_CONFIG && window.HBB_CONFIG.API_BASE ? window.HBB_CONFIG.API_BASE.replace(/\/$/, '') : '') + '/api/applications';
+    const conn = backendReady();
+    if (!conn.ok) {
+      updateConnectionNote();
+      showFeedback(conn.reason === 'local-on-remote'
+        ? 'Live submissions are not connected on this published site yet. No information was submitted.'
+        : 'Applications are not connected to the live backend yet. Please try again after the HBB backend is configured (no information was submitted).', 'error');
+      return;
+    }
     const payload = getPayload();
+
+    // honeypot: silently pretend success without sending
+    if (payload.company) {
+      form.hidden = true; form.reset();
+      if (successMeta) successMeta.textContent = '';
+      if (success) { success.hidden = false; success.focus({ preventScroll: false }); }
+      return;
+    }
 
     btnSubmit.classList.add('is-loading');
     btnSubmit.disabled = true;
     showFeedback('Sending your application...', 'info');
 
     try {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json().catch(() => ({}));
+      const { res, data } = await postJson(conn.base, '/api/applications', Object.assign({ action: 'submitApplication' }, payload));
 
-      if (!res.ok || data.ok === false) {
+      if ((!res.ok && !isAppsScript(conn.base)) || data.ok === false) {
         const err = data && (data.error || data.message) || 'submit_failed';
         if (res.status === 409) {
           showFeedback('We already received an application from this email recently. If you need to update it, just reply when we contact you.', 'error');
@@ -250,7 +310,7 @@
         throw new Error(err);
       }
 
-      // success
+      // success (only after real backend confirmation)
       form.hidden = true;
       form.reset();
       if (successMeta) {
@@ -266,7 +326,7 @@
       clearFeedback();
     } catch (err) {
       console.error('HBB application submit failed:', err);
-      showFeedback('We could not send your application right now. Please check your connection and try again.', 'error');
+      showFeedback('We could not send your application right now. Please check your connection and try again. No information was saved.', 'error');
     } finally {
       btnSubmit.classList.remove('is-loading');
       btnSubmit.disabled = false;
@@ -293,6 +353,36 @@
   // footer year
   const year = $('footer-year');
   if (year) year.textContent = String(new Date().getFullYear());
+
+  // connection status note (no fake submission)
+  const connNote = form-connection-note;
+  function isLocalApi(base) {
+    return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(base || '');
+  }
+  function backendReady() {
+    const cfg = window.HBB_CONFIG || {};
+    const base = (cfg.API_BASE || '').replace(/\/$/, '');
+    const accepting = cfg.ACCEPTING_APPLICATIONS !== false;
+    if (!base || !accepting) return { ok: false, base };
+    // Prevent a static GitHub Pages deployment from trying to submit to someone's localhost.
+    const host = location.hostname;
+    if (host && host !== 'localhost' && host !== '127.0.0.1' && isLocalApi(base)) return { ok: false, base, reason: 'local-on-remote' };
+    return { ok: true, base };
+  }
+  function updateConnectionNote() {
+    if (!connNote) return;
+    const state = backendReady();
+    if (!state.ok) {
+      connNote.className = 'form-connection-note is-warn';
+      connNote.textContent = state.reason === 'local-on-remote'
+        ? 'Live submissions are not connected on this published site yet. The form will be enabled after the secure backend/Google database is configured. No information is submitted.'
+        : 'Live submissions are not connected yet. This form will be enabled after the secure backend/Google database is configured.';
+    } else {
+      connNote.className = 'form-connection-note is-ok';
+      connNote.textContent = 'Applications are sent securely to the HBB backend.';
+    }
+  }
+  updateConnectionNote();
 
   showStep(1);
 })();

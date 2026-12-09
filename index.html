@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="HBB - Heaven Beyond Borders. A family of ambitious young people helping small businesses grow through creativity, collaboration, knowledge, and hope.">
   <meta name="theme-color" content="#10243D">
+  <meta name="robots" content="index,follow">
+  <meta property="og:image" content="https://eyad123-321.github.io/HBB/og.svg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <meta property="og:title" content="HBB — Heaven Beyond Borders">
   <meta property="og:description" content="We push you forward with every skill we have and every sense of hope.">
   <meta property="og:type" content="website">
@@ -400,9 +404,14 @@
                 <p class="field-error" id="err-consent" role="status" aria-live="polite"></p>
               </div>
               <p class="privacy-note">Your information is used only to review your application and contact you. It is never sold or shared.</p>
+              <div class="hp-field" aria-hidden="true" tabindex="-1">
+                <label for="company">Company</label>
+                <input id="company" name="company" type="text" autocomplete="off" tabindex="-1">
+              </div>
             </div>
 
             <div class="form-feedback" id="form-feedback" role="status" aria-live="polite"></div>
+            <p class="form-connection-note" id="form-connection-note" aria-live="polite"></p>
 
             <div class="form-actions">
               <button type="button" class="btn btn-ghost btn-back" id="btn-back">Back</button>
@@ -473,7 +482,7 @@
         <div class="footer-col">
           <p class="footer-col-title">HBB</p>
           <a href="#join">Join the family</a>
-          <a href="mailto:hello@heavenbeyondborders.example">hello@heavenbeyondborders.example</a>
+          <span class="footer-contact-note">Applications are reviewed through the Join HBB form.</span>
         </div>
       </div>
     </div>
