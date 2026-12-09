@@ -405,4 +405,124 @@
   updateConnectionNote();
 
   showStep(1);
+
+  /* ---------- contact form ---------- */
+  const contactForm = document.getElementById('contact-form');
+  if (contactForm) {
+    const cFeedback = document.getElementById('contact-feedback');
+    const cSuccess = document.getElementById('contact-success');
+    const cSubmit = document.getElementById('contact-submit');
+    const cFields = {
+      name: document.getElementById('contactName'),
+      email: document.getElementById('contactEmail'),
+      subject: document.getElementById('contactSubject'),
+      message: document.getElementById('contactMessage'),
+      website: document.getElementById('contactWebsite')
+    };
+    function cSetError(id, msg) {
+      const el = document.getElementById(id);
+      const input = el ? el.previousElementSibling : null;
+      if (el) el.textContent = msg || '';
+      if (input && input.classList) input.classList.toggle('has-error', !!msg);
+    }
+    function cClear() {
+      ['err-contactName','err-contactEmail','err-contactSubject','err-contactMessage'].forEach(function(id){ cSetError(id,''); });
+      if (cFeedback) { cFeedback.textContent = ''; cFeedback.className = 'form-feedback'; }
+    }
+    function cShow(msg, type) {
+      if (!cFeedback) return;
+      cFeedback.textContent = msg;
+      cFeedback.className = 'form-feedback is-' + (type || 'info');
+    }
+    function cValidate() {
+      cClear();
+      let ok = true;
+      const name = (cFields.name.value || '').trim();
+      const email = (cFields.email.value || '').trim().toLowerCase();
+      const subject = (cFields.subject.value || '').trim();
+      const message = (cFields.message.value || '').trim();
+      if (name.length < 2 || name.length > 80) { cSetError('err-contactName', 'Enter your full name (2-80 characters).'); ok = false; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) { cSetError('err-contactEmail', 'Enter a valid email address.'); ok = false; }
+      if (subject.length < 3 || subject.length > 120) { cSetError('err-contactSubject', 'Enter a subject (3-120 characters).'); ok = false; }
+      if (message.length < 10 || message.length > 2000) { cSetError('err-contactMessage', 'Please write a message (10-2000 characters).'); ok = false; }
+      return { ok: ok, data: { name: name, email: email, subject: subject, message: message, website: (cFields.website.value || '').trim() } };
+    }
+    contactForm.addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const v = cValidate();
+      if (!v.ok) { cShow('Please fix the highlighted fields before sending.', 'error'); return; }
+      const conn = backendReady();
+      if (!conn.ok) { cShow('Messages are not connected to the live backend yet. No information was submitted.', 'error'); return; }
+      cSubmit.classList.add('is-loading');
+      cSubmit.disabled = true;
+      cShow('Sending your message...', 'info');
+      try {
+        const result = await postJson(conn.base, '/api/messages', Object.assign({ action: 'submitMessage' }, v.data));
+        const res = result.res; const data = result.data;
+        const appsScript = isAppsScript(conn.base);
+        if (appsScript && (!data || typeof data !== 'object' || Array.isArray(data))) throw new Error('invalid_server_response');
+        if ((!appsScript && !res.ok) || (data && data.ok === false)) {
+          const err = data && (data.error || data.message) || 'submit_failed';
+          if (err === 'rate_limited' || res.status === 429) { cShow('Too many attempts right now. Please wait a few minutes and try again.', 'error'); return; }
+          if (err === 'not_found' || err === 'unknown_action' || res.status === 404 || res.status === 501) {
+            cShow('The contact form is being connected to the live HBB inbox. For now, please email us directly at eyad.mostafa.marzok@gmail.com. No information was submitted.', 'error');
+            return;
+          }
+          if ((res.status === 400 || err === 'validation_error') && data && data.details) {
+            if (data.details.name) cSetError('err-contactName', data.details.name);
+            if (data.details.email) cSetError('err-contactEmail', data.details.email);
+            if (data.details.subject) cSetError('err-contactSubject', data.details.subject);
+            if (data.details.message) cSetError('err-contactMessage', data.details.message);
+            cShow('Please review the highlighted fields.', 'error'); return;
+          }
+          throw new Error(err);
+        }
+        if (!data || data.ok !== true) throw new Error('submit_not_confirmed');
+        contactForm.hidden = true;
+        contactForm.reset();
+        cClear();
+        if (cSuccess) { cSuccess.hidden = false; cSuccess.focus({ preventScroll: false }); }
+      } catch (err) {
+        console.error('HBB contact submit failed:', err);
+        cShow('We could not send your message right now. Please check your connection and try again, or email us directly.', 'error');
+      } finally {
+        cSubmit.classList.remove('is-loading');
+        cSubmit.disabled = false;
+      }
+    });
+    const cAgain = document.getElementById('contact-send-another');
+    if (cAgain) cAgain.addEventListener('click', function() {
+      contactForm.reset(); cClear();
+      if (cSuccess) cSuccess.hidden = true;
+      contactForm.hidden = false;
+    });
+  }
+
+  /* ---------- GSAP scroll enhancement (progressive) ---------- */
+  function initGsap() {
+    if (reduceMotion.matches) return;
+    if (!window.gsap || !window.ScrollTrigger) return;
+    try {
+      gsap.registerPlugin(ScrollTrigger);
+      // soften ambient orbs
+      gsap.to('.ambient-orb-a', { y: 80, x: -30, ease: 'none', scrollTrigger: { trigger: 'body', start: 'top top', end: 'bottom bottom', scrub: 1.2 } });
+      gsap.to('.ambient-orb-b', { y: -60, x: 40, ease: 'none', scrollTrigger: { trigger: 'body', start: 'top top', end: 'bottom bottom', scrub: 1.4 } });
+      // section headings
+      qa('.section-title, .hero-title').forEach((el) => {
+        if (el.closest('.hero')) return;
+        gsap.fromTo(el, { y: 24, opacity: 0.92 }, { y: 0, opacity: 1, duration: 0.9, ease: 'power2.out',
+          scrollTrigger: { trigger: el, start: 'top 85%', once: true } });
+      });
+      // floating cards
+      qa('.service-card, .value-card, .step, .contact-card, .why-item').forEach((el, i) => {
+        gsap.fromTo(el, { y: 18 }, { y: 0, duration: 0.7, ease: 'power2.out', delay: (i % 4) * 0.03,
+          scrollTrigger: { trigger: el, start: 'top 88%', once: true } });
+      });
+      // hero parallax visual
+      const hv = document.querySelector('.hero-visual');
+      if (hv) gsap.to(hv, { y: -28, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: 1 } });
+    } catch (e) { /* no-op */ }
+  }
+  if (document.readyState === 'complete') initGsap();
+  else window.addEventListener('load', initGsap);
 })();
