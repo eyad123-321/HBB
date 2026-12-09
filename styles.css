@@ -1,5 +1,5 @@
 ﻿/* ==========================================================
-   HBB — Heaven Beyond Borders
+   HBB â€” Heaven Beyond Borders
    Design system: navy / ivory / champagne + liquid glass
    ========================================================== */
 :root {
@@ -218,6 +218,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
   position: relative; z-index: 1;
   min-height: 100svh; display: flex; align-items: center;
   padding: 140px 0 72px;
+  overflow: clip;
 }
 .hero-inner {
   display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
@@ -288,6 +289,23 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
 }
 .scroll-cue-line { width: 1px; height: 36px; background: linear-gradient(to bottom, var(--champagne), transparent); }
 .scroll-cue:hover { color: var(--navy); }
+
+/* hero cinematic layer */
+.hero-bgword {
+  position: absolute; right: clamp(-10px, 3vw, 60px); top: clamp(90px, 10vw, 140px);
+  font-family: var(--serif); font-size: clamp(120px, 22vw, 360px); line-height: 0.8;
+  color: rgba(16,36,61,0.035); letter-spacing: -0.04em; pointer-events: none; user-select: none;
+}
+.hero::before {
+  content: ""; position: absolute; left: 8%; top: 16%; width: min(36vw, 520px); height: min(36vw, 520px);
+  border-radius: 50%; border: 1px solid rgba(200,168,107,0.22); pointer-events: none;
+}
+.hero::after {
+  content: ""; position: absolute; left: calc(8% + 38px); top: calc(16% + 38px); width: min(28vw, 420px); height: min(28vw, 420px);
+  border-radius: 50%; border: 1px solid rgba(16,36,61,0.06); pointer-events: none;
+}
+.hero-float-c { left: 44%; bottom: 16px; }
+.float-dot-gold { background: var(--champagne); box-shadow: 0 0 0 4px rgba(200,168,107,0.12); }
 /* ---------- sections shared ---------- */
 .section { position: relative; z-index: 1; padding: clamp(72px, 9vw, 140px) 0; scroll-margin-top: 90px; }
 .section-dark {
@@ -473,6 +491,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
 }
 .form-feedback.is-error { display: block; color: #8C4A3C; background: #FBF1EF; border: 1px solid #EDD5CF; }
 .form-feedback.is-info { display: block; color: #445264; background: #F4F7FA; border: 1px solid #DCE6EF; }
+.form-connection-note { margin: 10px 0 0; font-size: 12px; line-height: 1.75; color: #6A7786; padding: 10px 12px; border-radius: 6px; background: rgba(16,36,61,0.03); border: 1px solid rgba(16,36,61,0.08); }
+.form-connection-note.is-ok { color: #557060; background: rgba(86,122,96,0.07); border-color: rgba(86,122,96,0.18); }
+.form-connection-note.is-warn { color: #7A5E45; background: rgba(200,168,107,0.10); border-color: rgba(200,168,107,0.24); }
+.form-connection-note.is-checking { color: #5E6F86; }
 
 .form-actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 30px; padding-top: 24px; border-top: 1px solid rgba(16,36,61,0.08); }
 .btn-back { padding-left: 0; padding-right: 0; border: 0; color: var(--ink-muted); }
@@ -586,6 +608,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
 }
 @media (max-width: 760px) {
   .nav-toggle { display: inline-flex; }
+  .hero-bgword { font-size: 34vw; top: 90px; right: -10px; opacity: .72; }
+  .hero::before, .hero::after, .hero-float-c { display: none; }
   .site-nav {
     position: absolute; top: calc(100% + 10px); left: var(--gutter); right: var(--gutter);
     background: rgba(251,248,242,0.96); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
@@ -636,7 +660,3 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
 /* honeypot */
 .hp-field{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;}
 .footer-contact-note{font-size:14px;color:rgba(246,241,232,0.62);line-height:1.7;max-width:220px;}
-
-.form-connection-note{margin-top:14px;font-size:12px;line-height:1.75;color:#6A7685;min-height:1.2em;}
-.form-connection-note.is-warn{color:#8A6A3A;}
-.form-connection-note.is-ok{color:#5E7A62;}

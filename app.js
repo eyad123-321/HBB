@@ -36,28 +36,45 @@
   const sectionTargets = sectionLinks
     .map(a => { try { return q(a.getAttribute('href')); } catch { return null; } })
     .filter(Boolean);
+  let activeNavId = '';
+  let navTicking = false;
   function syncActiveNav() {
     let id = '';
     const y = window.scrollY + 140;
     sectionTargets.forEach(sec => { if (sec.offsetTop <= y) id = '#' + sec.id; });
+    if (id === activeNavId) return;
+    activeNavId = id;
     sectionLinks.forEach(a => {
       const active = a.getAttribute('href') === id;
       a.classList.toggle('is-active', active);
       if (active && !a.classList.contains('nav-cta')) a.setAttribute('aria-current','true'); else a.removeAttribute('aria-current');
     });
   }
-  window.addEventListener('scroll', syncActiveNav, { passive: true });
+  function requestNavSync() {
+    if (navTicking) return;
+    navTicking = true;
+    window.requestAnimationFrame(() => { navTicking = false; syncActiveNav(); });
+  }
+  window.addEventListener('scroll', requestNavSync, { passive: true });
+  window.addEventListener('resize', requestNavSync, { passive: true });
   window.addEventListener('load', syncActiveNav);
 
   /* ---------- hero tilt (subtle, reduced-motion aware) ---------- */
   const heroCard = q('.hero-glass-card');
   const heroVisual = q('.hero-visual');
   if (heroCard && heroVisual && !reduceMotion.matches && window.matchMedia('(pointer:fine)').matches) {
+    let tiltTicking = false;
     heroVisual.addEventListener('pointermove', (e) => {
-      const r = heroVisual.getBoundingClientRect();
-      const x = (e.clientX - r.left) / r.width - 0.5;
-      const y = (e.clientY - r.top) / r.height - 0.5;
-      heroCard.style.transform = 'perspective(1200px) rotateY(' + (x * 5).toFixed(2) + 'deg) rotateX(' + (-y * 5).toFixed(2) + 'deg) translateY(-2px)';
+      if (tiltTicking) return;
+      tiltTicking = true;
+      const ev = { x: e.clientX, y: e.clientY };
+      window.requestAnimationFrame(() => {
+        tiltTicking = false;
+        const r = heroVisual.getBoundingClientRect();
+        const x = (ev.x - r.left) / r.width - 0.5;
+        const y = (ev.y - r.top) / r.height - 0.5;
+        heroCard.style.transform = 'perspective(1200px) rotateY(' + (x * 5).toFixed(2) + 'deg) rotateX(' + (-y * 5).toFixed(2) + 'deg) translateY(-2px)';
+      });
     });
     heroVisual.addEventListener('pointerleave', () => { heroCard.style.transform = ''; });
   }
@@ -243,10 +260,12 @@
   }
   async function postJson(base, path, payload) {
     if (isAppsScript(base)) {
-      // Apps Script web app: single endpoint, action in body. Use text/plain to avoid CORS preflight issues.
+      // Apps Script web app: single endpoint, action in body. Use text/plain body to avoid CORS preflight issues.
       const res = await fetch(base, { method: 'POST', body: JSON.stringify(payload) });
-      const data = await res.json().catch(() => ({}));
-      return { res, data };
+      const text = await res.text();
+      let data = null;
+      try { data = JSON.parse(text); } catch (e) { data = null; }
+      return { res, data, rawText: text };
     }
     const res = await fetch(base.replace(/\/$/, '') + path, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
@@ -273,13 +292,8 @@
     }
     const payload = getPayload();
 
-    // honeypot: silently pretend success without sending
-    if (payload.company) {
-      form.hidden = true; form.reset();
-      if (successMeta) successMeta.textContent = '';
-      if (success) { success.hidden = false; success.focus({ preventScroll: false }); }
-      return;
-    }
+    // Honeypot: do not block genuine users client-side (autofill can populate hidden fields).
+    // Backend also enforces honeypot; we still send the field.
 
     btnSubmit.classList.add('is-loading');
     btnSubmit.disabled = true;
@@ -287,14 +301,19 @@
 
     try {
       const { res, data } = await postJson(conn.base, '/api/applications', Object.assign({ action: 'submitApplication' }, payload));
+      const appsScript = isAppsScript(conn.base);
 
-      if ((!res.ok && !isAppsScript(conn.base)) || data.ok === false) {
+      // Never treat non-JSON/ambiguous Apps Script responses as success.
+      if (appsScript && (!data || typeof data !== 'object' || Array.isArray(data))) {
+        throw new Error('invalid_server_response');
+      }
+      if ((!appsScript && !res.ok) || (data && data.ok === false)) {
         const err = data && (data.error || data.message) || 'submit_failed';
-        if (res.status === 409) {
+        if (res.status === 409 || err === 'duplicate_submission') {
           showFeedback('We already received an application from this email recently. If you need to update it, just reply when we contact you.', 'error');
           return;
         }
-        if (res.status === 400 && data && data.details && typeof data.details === 'object') {
+        if ((res.status === 400 || err === 'validation_error') && data && data.details && typeof data.details === 'object') {
           // map server field errors
           const map = { fullName: 'fullName', email: 'email', age: 'age', country: 'country', skills: 'skills', experienceLevel: 'experienceLevel', motivation: 'motivation', portfolio: 'portfolio', consent: 'consent' };
           let firstStep = null;
@@ -306,11 +325,12 @@
           showFeedback('Please review the highlighted fields.', 'error');
           return;
         }
-        if (res.status === 429) { showFeedback('Too many attempts right now. Please wait a few minutes and try again.', 'error'); return; }
+        if (res.status === 429 || err === 'rate_limited') { showFeedback('Too many attempts right now. Please wait a few minutes and try again.', 'error'); return; }
         throw new Error(err);
       }
 
       // success (only after real backend confirmation)
+      if (!data || data.ok !== true) throw new Error('submit_not_confirmed');
       form.hidden = true;
       form.reset();
       if (successMeta) {
@@ -355,7 +375,7 @@
   if (year) year.textContent = String(new Date().getFullYear());
 
   // connection status note (no fake submission)
-  const connNote = form-connection-note;
+  const connNote = $('form-connection-note');
   function isLocalApi(base) {
     return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(base || '');
   }
